@@ -12,43 +12,49 @@ app.get("/", (req, res) => {
   res.send("API GPT Actions OK");
 });
 
-// Endpoint para generar PDF (versión simple)
+// Endpoint para generar PDF
 app.post("/generate-pdf", async (req, res) => {
   try {
-    const { text, title } = req.body;
+    const { title, text } = req.body;
 
+    // Crear documento PDF
     const pdfDoc = await PDFDocument.create();
-    const page = pdfDoc.addPage([595, 842]); // tamaño A4 aprox
+    const page = pdfDoc.addPage([595, 842]); // A4 aproximado
     const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
-    const fontSize = 12;
     const margin = 50;
-
     let y = 800;
 
-    page.drawText(title || "Documento", {
-      x: margin,
-      y,
-      size: 18,
-      font,
-    });
+    // Título opcional
+    if (title) {
+      page.drawText(title, {
+        x: margin,
+        y,
+        size: 18,
+        font,
+      });
+      y -= 40;
+    }
 
-    y -= 40;
+    const bodyText = text || "";
+    const lines = bodyText.split("\n");
+    const fontSize = 12;
 
-    const textLines = (text || "Documento vacío").split("\n");
-
-    for (const line of textLines) {
+    for (const line of lines) {
       page.drawText(line, {
         x: margin,
         y,
         size: fontSize,
         font,
       });
-      y -= 18;
-      if (y < margin) break; // simple control de overflow
+      y -= fontSize + 4;
+      if (y < margin) break; // corte simple al final de página
     }
 
+    // Generar PDF como bytes
     const pdfBytes = await pdfDoc.save();
+
+    // Convertir a base64 para que el GPT pueda manejarlo como archivo
     const base64 = Buffer.from(pdfBytes).toString("base64");
 
     res.json({
@@ -56,8 +62,8 @@ app.post("/generate-pdf", async (req, res) => {
       mime_type: "application/pdf",
       filename: (title || "documento") + ".pdf",
     });
-  } catch (err) {
-    console.error(err);
+  } catch (error) {
+    console.error(error);
     res.status(500).json({ error: "Error generando PDF" });
   }
 });
@@ -66,5 +72,3 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log("Servidor escuchando en puerto " + PORT);
 });
-
-// v1.0 deployment test
