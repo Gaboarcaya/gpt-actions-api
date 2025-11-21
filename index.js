@@ -17,15 +17,14 @@ app.post("/generate-pdf", async (req, res) => {
   try {
     const { title, text } = req.body;
 
-    // Crear documento PDF
     const pdfDoc = await PDFDocument.create();
-    const page = pdfDoc.addPage([595, 842]); // A4 aproximado
+    const page = pdfDoc.addPage([595, 842]); // Tamaño A4 aproximado
     const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
     const margin = 50;
     let y = 800;
 
-    // Título opcional
+    // --- Título ---
     if (title) {
       page.drawText(title, {
         x: margin,
@@ -36,6 +35,7 @@ app.post("/generate-pdf", async (req, res) => {
       y -= 40;
     }
 
+    // --- Cuerpo del texto ---
     const bodyText = text || "";
     const lines = bodyText.split("\n");
     const fontSize = 12;
@@ -48,20 +48,17 @@ app.post("/generate-pdf", async (req, res) => {
         font,
       });
       y -= fontSize + 4;
-      if (y < margin) break; // corte simple al final de página
+      if (y < margin) break;
     }
 
-    // Generar PDF como bytes
+    // Guardar en binario
     const pdfBytes = await pdfDoc.save();
 
-    // Convertir a base64 para que el GPT pueda manejarlo como archivo
-    const base64 = Buffer.from(pdfBytes).toString("base64");
+    // 🔥 Enviar PDF real (NO base64 ❌)
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${(title || "documento")}.pdf"`);
 
-    res.json({
-      file_base64: base64,
-      mime_type: "application/pdf",
-      filename: (title || "documento") + ".pdf",
-    });
+    return res.send(Buffer.from(pdfBytes));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Error generando PDF" });
@@ -72,3 +69,4 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log("Servidor escuchando en puerto " + PORT);
 });
+
